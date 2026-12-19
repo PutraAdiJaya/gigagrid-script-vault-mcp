@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build binaries
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            EXT=""
+            [ "$GOOS" = "windows" ] && EXT=".exe"
+            NAME="sv_${VERSION}_${GOOS}_${GOARCH}"
+            WORK="dist/${NAME}"
+            mkdir -p "$WORK"
+            GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath \
+              -ldflags="-s -w -X main.version=${VERSION}" \
+              -o "${WORK}/sv${EXT}" ./cmd/sv
+            cp LICENSE README.md README.id.md README.zh-TW.md "$WORK/"
+            if [ "$GOOS" = "windows" ]; then
+              (cd dist && zip -qr "${NAME}.zip" "${NAME}")
+            else
+              tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+            fi
+            rm -rf "$WORK"
+          done
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+
+      - name: Extract release notes from CHANGELOG
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "See CHANGELOG.md for details." > release-notes.md
+          fi
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file release-notes.md

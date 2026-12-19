@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+First public release.
+
 ### Added
 - **Parameterize by default.** `sv_save` and the instructions written by `sv init` now tell the model to put every value that can vary in typed `params` (read as `SV_ARG_<name>`) and to reuse an existing script with different `args` instead of saving a copy.
 - **Near-duplicate detection** in `sv_save`: code that is identical to an active script except for literal values (URLs, quoted strings, paths, numbers) is not saved; the response carries `near_duplicate: true` and `similar`. New `allow_similar` flag keeps both; `overwrite` replaces. Snippets under 24 normalized characters are never compared. `sv_exec` reports `similar` and a hint for the same case.
@@ -17,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README: client setup for Claude Desktop (including the Microsoft Store location), Claude Code (`--scope user`) and Cursor; sharing one `SV_HOME` across clients; the "Parameterize, don't copy" guide.
 - Token-savings evidence: reproducible benchmark (`bench/`, `tiktoken-go` cl100k_base) with results in `docs/evidence/benchmark.json`, screenshots `docs/evidence/token-savings-chart.png` and `docs/evidence/cli-evidence.png`, and a "Token Savings Evidence" section in `README.md`.
 - README translations: Bahasa Indonesia (`README.id.md`) and Traditional Chinese (`README.zh-TW.md`), with a language switcher at the top of each README. English stays the default and the reference.
+- Release workflow (`.github/workflows/release.yml`): pushing a `v*` tag builds Windows, Linux and macOS (amd64 and arm64) archives with `SHA256SUMS.txt` and publishes them to GitHub Releases, using the matching CHANGELOG section as notes. `sv --version` reports the tag version.
 - MIT `LICENSE` file (Copyright (c) 2026 Putra Adi Jaya).
 
 ### Changed

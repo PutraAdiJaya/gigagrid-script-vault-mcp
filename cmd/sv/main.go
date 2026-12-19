@@ -28,7 +28,8 @@ import (
 	"github.com/PutraAdiJaya/gigagrid-script-vault-mcp/internal/store"
 )
 
-var version = "1.0.0"
+// version is overridden at release time: -ldflags "-X main.version=<x.y.z>".
+var version = "dev"
 
 func openApp() (*mcpserver.App, error) {
 	home, err := config.HomeDir()
