@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Benchmark scenario C, cache vs non-cache (`docs/evidence/benchmark-cache.json`), and a restructured "Token Savings Overview" in the README with break-even and caveats.
 - README: client setup for Claude Desktop (including the Microsoft Store location), Claude Code (`--scope user`) and Cursor; sharing one `SV_HOME` across clients; the "Parameterize, don't copy" guide.
 - Token-savings evidence: reproducible benchmark (`bench/`, `tiktoken-go` cl100k_base) with results in `docs/evidence/benchmark.json`, screenshots `docs/evidence/token-savings-chart.png` and `docs/evidence/cli-evidence.png`, and a "Token Savings Evidence" section in `README.md`.
+- README translations: Bahasa Indonesia (`README.id.md`) and Traditional Chinese (`README.zh-TW.md`), with a language switcher at the top of each README. English stays the default and the reference.
 - MIT `LICENSE` file (Copyright (c) 2026 Putra Adi Jaya).
 
 ### Changed

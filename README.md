@@ -1,5 +1,7 @@
 # ScriptVault MCP (`sv`) — User Guide
 
+**Language:** **English** · [Bahasa Indonesia](README.id.md) · [繁體中文](README.zh-TW.md)
+
 ScriptVault MCP (`sv`) is a single-binary MCP server (stdio) that stores your tested scripts and CLI commands so AI assistants (Cursor, Claude Code, Claude Desktop) can **search and run them by name + typed arguments** instead of rewriting scripts from scratch every session.
 
 Key benefits:
@@ -12,7 +14,7 @@ Key benefits:
 ## 1. Installation
 
 ### Option A — Use a prebuilt binary
-Download the `sv` (macOS/Linux) or `sv.exe` (Windows) binary and place it in a folder on your `PATH` (or note its full path for MCP client config).
+Download the `sv` (macOS/Linux) or `sv.exe` (Windows) binary from the [Releases page](https://github.com/PutraAdiJaya/gigagrid-script-vault-mcp/releases) and place it in a folder on your `PATH` (or note its full path for MCP client config).
 
 ### Option B — Build from source
 Requires **Go 1.26+** (the version in `go.mod`). No C compiler is needed (`CGO_ENABLED=0`).
