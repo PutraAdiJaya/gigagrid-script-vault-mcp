@@ -1,0 +1,117 @@
+{
+  "generated_at": "2026-12-18T07:35:29Z",
+  "encoding": "cl100k_base",
+  "tool_definition_tokens": 630,
+  "tool_definition_budget": 1500,
+  "scenario_a_script_reuse": {
+    "baseline_full_stdout": "== maintenance start 20261218T073529Z ==\nlog_dir=./logs report_dir=./reports keep_days=7 dry_run=false\nfound 5 log file(s) older than 7 day(s)\narchived ./logs/app-1.log (11 bytes)\narchived ./logs/app-2.log (11 bytes)\narchived ./logs/app-3.log (11 bytes)\narchived ./logs/app-4.log (11 bytes)\narchived ./logs/app-5.log (11 bytes)\narchives older than 28 days eligible for removal: 0\nreport written: ./reports/maintenance-20261218T073529Z.txt\nremaining active logs: 7\nmaintenance ok: archived=5 bytes=55 report=./reports/maintenance-20261218T073529Z.txt\n",
+    "baseline_full_stdout_tokens": 163,
+    "baseline_shell_call_args_tokens": 742,
+    "break_even_runs_overhead_once": 1,
+    "points": [
+      {
+        "runs": 1,
+        "without_scriptvault": 905,
+        "with_sv_overhead_once_per_session": 852,
+        "saved_pct_overhead_once_per_session": 5.856353591160221,
+        "with_sv_overhead_1_request_per_reuse": 852,
+        "saved_pct_overhead_1_request_per_reuse": 5.856353591160221,
+        "with_sv_overhead_2_requests_per_reuse": 1482,
+        "saved_pct_overhead_2_requests_per_reuse": -63.75690607734806
+      },
+      {
+        "runs": 2,
+        "without_scriptvault": 1810,
+        "with_sv_overhead_once_per_session": 1074,
+        "saved_pct_overhead_once_per_session": 40.66298342541437,
+        "with_sv_overhead_1_request_per_reuse": 1704,
+        "saved_pct_overhead_1_request_per_reuse": 5.856353591160221,
+        "with_sv_overhead_2_requests_per_reuse": 2964,
+        "saved_pct_overhead_2_requests_per_reuse": -63.75690607734806
+      },
+      {
+        "runs": 3,
+        "without_scriptvault": 2715,
+        "with_sv_overhead_once_per_session": 1296,
+        "saved_pct_overhead_once_per_session": 52.26519337016575,
+        "with_sv_overhead_1_request_per_reuse": 2556,
+        "saved_pct_overhead_1_request_per_reuse": 5.856353591160221,
+        "with_sv_overhead_2_requests_per_reuse": 4446,
+        "saved_pct_overhead_2_requests_per_reuse": -63.75690607734806
+      },
+      {
+        "runs": 5,
+        "without_scriptvault": 4525,
+        "with_sv_overhead_once_per_session": 1740,
+        "saved_pct_overhead_once_per_session": 61.54696132596685,
+        "with_sv_overhead_1_request_per_reuse": 4260,
+        "saved_pct_overhead_1_request_per_reuse": 5.856353591160221,
+        "with_sv_overhead_2_requests_per_reuse": 7410,
+        "saved_pct_overhead_2_requests_per_reuse": -63.75690607734806
+      },
+      {
+        "runs": 10,
+        "without_scriptvault": 9050,
+        "with_sv_overhead_once_per_session": 2850,
+        "saved_pct_overhead_once_per_session": 68.50828729281768,
+        "with_sv_overhead_1_request_per_reuse": 8520,
+        "saved_pct_overhead_1_request_per_reuse": 5.856353591160221,
+        "with_sv_overhead_2_requests_per_reuse": 14820,
+        "saved_pct_overhead_2_requests_per_reuse": -63.75690607734806
+      },
+      {
+        "runs": 20,
+        "without_scriptvault": 18100,
+        "with_sv_overhead_once_per_session": 5070,
+        "saved_pct_overhead_once_per_session": 71.98895027624309,
+        "with_sv_overhead_1_request_per_reuse": 17040,
+        "saved_pct_overhead_1_request_per_reuse": 5.856353591160221,
+        "with_sv_overhead_2_requests_per_reuse": 29640,
+        "saved_pct_overhead_2_requests_per_reuse": -63.75690607734806
+      }
+    ],
+    "script_bytes": 1964,
+    "script_code_tokens": 606,
+    "script_lines": 57,
+    "sv_calls_tokens_per_reuse": 222,
+    "sv_run_args_tokens": 15,
+    "sv_run_result_text": "[ok] exit=0 dur=21ms run_id=run_20261218T073529_fbbec45c428d\nmaintenance ok: archived=5 bytes=55 report=./reports/maintenance-20261218T073529Z.txt",
+    "sv_run_result_tokens": 122,
+    "sv_save_args_tokens_one_time": 819,
+    "sv_search_args_tokens": 8,
+    "sv_search_result_tokens": 77,
+    "tool_definition_tokens": 630,
+    "without_tokens_per_run": 905
+  },
+  "scenario_b_output_capping": {
+    "200kb": {
+      "raw_bytes": 204855,
+      "raw_lines": 1951,
+      "saved_pct": 97.84876533904182,
+      "saved_tokens": 64907,
+      "sv_exec_args_tokens": 26,
+      "sv_exec_result_text_head": "[ok] exit=0 risk=low run_id=run_20261218T073529_ed69c70fb611\n1 ms)\n2026-12-18T07:32:12Z INFO  build step 1932: compiling package internal/module12/component_935 ok (52 ms)\n2026-12-18T07:32:13Z INFO  build step 1933: compiling package internal/module13/component_936 ok (53 ms)\n2026-12-18T07:32:14Z IN...",
+      "sv_exec_result_tokens": 1401,
+      "with_tokens": 1427,
+      "without_tokens": 66334
+    },
+    "50kb": {
+      "raw_bytes": 51240,
+      "raw_lines": 488,
+      "saved_pct": 91.33317261330762,
+      "saved_tokens": 15154,
+      "sv_exec_args_tokens": 26,
+      "sv_exec_result_text_head": "[ok] exit=0 risk=low run_id=run_20261218T073529_7c7d82a20d92\n6-12-18T07:04:53Z INFO  build step 0293: compiling package internal/module13/component_293 ok (33 ms)\n2026-12-18T07:04:54Z INFO  build step 0294: compiling package internal/module14/component_294 ok (34 ms)\n2026-12-18T07:04:55Z INFO  build...",
+      "sv_exec_result_tokens": 1412,
+      "with_tokens": 1438,
+      "without_tokens": 16592
+    }
+  },
+  "assumptions": [
+    "Without ScriptVault: every run the model writes the full script into a shell tool call (output tokens) and receives the full stdout (input tokens).",
+    "With ScriptVault: every reuse = sv_search + sv_run, counting the JSON arguments the model writes and the full tool results it receives (structuredContent + text).",
+    "Tool definitions (630 tokens) are sent with every model request while the server is connected. Three overhead models are reported: charged once per session, once per reuse (search+run in one request), and twice per reuse (search and run in separate requests).",
+    "Without ScriptVault the shell tool definition overhead is NOT counted, which favours the baseline.",
+    "The one-time cost of writing the script for sv_save is not amortised; it is the same as writing it once without ScriptVault."
+  ]
+}

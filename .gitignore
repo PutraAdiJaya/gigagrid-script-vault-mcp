@@ -1,0 +1,68 @@
+# ---- Build artifacts / binaries ----
+*.exe
+*.dll
+*.so
+*.dylib
+/sv
+/sv.exe
+dist/
+bin/
+build/
+release/
+
+# ---- Go test / coverage / profiling ----
+*.test
+*.out
+coverage.*
+*.prof
+
+# ---- Local ScriptVault state (never commit) ----
+.scriptvault/
+*.db
+*.db-wal
+*.db-shm
+*.lock
+*.log
+*.tmp
+*.bak
+spec-dump.txt
+
+# ---- Secrets / environment ----
+.env
+.env.*
+secrets.json
+approvals.json
+
+# ---- OS junk ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- IDE / AI-assistant files (local only, not part of the project) ----
+.vscode/
+.idea/
+.cursor/
+.cursorindexingignore
+.cursorrules
+.claude/
+.codex/
+.specstory/
+.agent/
+.kiro/
+.qoder/
+.putra/
+.windsurf/
+.windsurfrules
+.continue/
+.aider*
+.github/copilot-instructions.md
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.mcp.json
+
+# ---- Evidence artifacts kept in git ----
+!docs/evidence/*.png
+!docs/evidence/*.json
+!docs/evidence/*.txt

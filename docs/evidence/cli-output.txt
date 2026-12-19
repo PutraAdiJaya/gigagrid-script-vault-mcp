@@ -1,0 +1,41 @@
+$ sv doctor
+SV_HOME: /tmp/tmp.5NQqSdve30/home
+Git check: OK (SV_HOME is outside git repos)
+Allowed roots: [~/projects ~/work /workspace/gigagrid-script-vault-mcp]
+No-elicitation fallback: cli
+Confirm new/changed scripts: true
+
+Runtimes:
+  pwsh         OK (/usr/local/bin/pwsh)
+  powershell   missing
+  bash         OK (/usr/bin/bash)
+  sh           OK (/usr/bin/sh)
+  cmd.exe      missing
+  python3      OK (/usr/bin/python3)
+  python       missing
+  node         OK (/usr/local/bin/node)
+
+Tool definition tokens: 630 / 1500
+
+$ sv stats
+Scripts:              1
+Total runs:           5 (exec: 0)
+Hook-blocked Bash:    0
+Tool def overhead:    630 tokens (budget <= 1500)
+Est. tokens saved:    2730
+
+Top scripts:
+  nightly-maintenance      runs=5    code_tokens=606  est_saved=2730
+
+$ go test -v -run "TestT04|TestT23|TestT24" ./internal/mcpserver
+=== RUN   TestT04_Search10kScriptsUnder50msP95
+    acceptance_test.go:236: 10,000-script FTS5 search p95 = 3.072496ms
+--- PASS: TestT04_Search10kScriptsUnder50msP95 (13.51s)
+=== RUN   TestT23_ToolDefinitionTokenBudget
+    acceptance_test.go:631: 7 tool definitions token count = 630 (budget <= 1500)
+--- PASS: TestT23_ToolDefinitionTokenBudget (0.08s)
+=== RUN   TestT24_StartupUnderOneSecond
+    acceptance_test.go:653: sv doctor startup+exit = 92.514091ms
+--- PASS: TestT24_StartupUnderOneSecond (0.87s)
+PASS
+ok  	github.com/PutraAdiJaya/gigagrid-script-vault-mcp/internal/mcpserver	14.464s

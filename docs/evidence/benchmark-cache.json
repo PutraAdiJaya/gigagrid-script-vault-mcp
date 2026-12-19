@@ -1,0 +1,182 @@
+{
+  "generated_at": "2026-12-19T00:46:20Z",
+  "encoding": "cl100k_base",
+  "tool_definition_tokens": 679,
+  "tool_definition_budget": 1500,
+  "scenario_a_script_reuse": {
+    "baseline_full_stdout": "== maintenance start 20261219T004620Z ==\nlog_dir=./logs report_dir=./reports keep_days=7 dry_run=false\nfound 5 log file(s) older than 7 day(s)\narchived ./logs/app-1.log (11 bytes)\narchived ./logs/app-2.log (11 bytes)\narchived ./logs/app-3.log (11 bytes)\narchived ./logs/app-4.log (11 bytes)\narchived ./logs/app-5.log (11 bytes)\narchives older than 28 days eligible for removal: 0\nreport written: ./reports/maintenance-20261219T004620Z.txt\nremaining active logs: 7\nmaintenance ok: archived=5 bytes=55 report=./reports/maintenance-20261219T004620Z.txt\n",
+    "baseline_full_stdout_tokens": 163,
+    "baseline_shell_call_args_tokens": 742,
+    "break_even_runs_overhead_once": 2,
+    "points": [
+      {
+        "runs": 1,
+        "without_scriptvault": 905,
+        "with_sv_overhead_once_per_session": 905,
+        "saved_pct_overhead_once_per_session": 0,
+        "with_sv_overhead_1_request_per_reuse": 905,
+        "saved_pct_overhead_1_request_per_reuse": 0,
+        "with_sv_overhead_2_requests_per_reuse": 1584,
+        "saved_pct_overhead_2_requests_per_reuse": -75.02762430939227
+      },
+      {
+        "runs": 2,
+        "without_scriptvault": 1810,
+        "with_sv_overhead_once_per_session": 1131,
+        "saved_pct_overhead_once_per_session": 37.51381215469613,
+        "with_sv_overhead_1_request_per_reuse": 1810,
+        "saved_pct_overhead_1_request_per_reuse": 0,
+        "with_sv_overhead_2_requests_per_reuse": 3168,
+        "saved_pct_overhead_2_requests_per_reuse": -75.02762430939227
+      },
+      {
+        "runs": 3,
+        "without_scriptvault": 2715,
+        "with_sv_overhead_once_per_session": 1357,
+        "saved_pct_overhead_once_per_session": 50.01841620626151,
+        "with_sv_overhead_1_request_per_reuse": 2715,
+        "saved_pct_overhead_1_request_per_reuse": 0,
+        "with_sv_overhead_2_requests_per_reuse": 4752,
+        "saved_pct_overhead_2_requests_per_reuse": -75.02762430939227
+      },
+      {
+        "runs": 5,
+        "without_scriptvault": 4525,
+        "with_sv_overhead_once_per_session": 1809,
+        "saved_pct_overhead_once_per_session": 60.02209944751381,
+        "with_sv_overhead_1_request_per_reuse": 4525,
+        "saved_pct_overhead_1_request_per_reuse": 0,
+        "with_sv_overhead_2_requests_per_reuse": 7920,
+        "saved_pct_overhead_2_requests_per_reuse": -75.02762430939227
+      },
+      {
+        "runs": 10,
+        "without_scriptvault": 9050,
+        "with_sv_overhead_once_per_session": 2939,
+        "saved_pct_overhead_once_per_session": 67.52486187845304,
+        "with_sv_overhead_1_request_per_reuse": 9050,
+        "saved_pct_overhead_1_request_per_reuse": 0,
+        "with_sv_overhead_2_requests_per_reuse": 15840,
+        "saved_pct_overhead_2_requests_per_reuse": -75.02762430939227
+      },
+      {
+        "runs": 20,
+        "without_scriptvault": 18100,
+        "with_sv_overhead_once_per_session": 5199,
+        "saved_pct_overhead_once_per_session": 71.27624309392266,
+        "with_sv_overhead_1_request_per_reuse": 18100,
+        "saved_pct_overhead_1_request_per_reuse": 0,
+        "with_sv_overhead_2_requests_per_reuse": 31680,
+        "saved_pct_overhead_2_requests_per_reuse": -75.02762430939227
+      }
+    ],
+    "script_bytes": 1964,
+    "script_code_tokens": 606,
+    "script_lines": 57,
+    "sv_calls_tokens_per_reuse": 226,
+    "sv_run_args_tokens": 15,
+    "sv_run_result_text": "[ok] exit=0 dur=12319ms run_id=run_20261219T004644_196d68aa3de5\nmaintenance ok: archived=5 bytes=55 report=./reports/maintenance-20261219T004645Z.txt",
+    "sv_run_result_tokens": 126,
+    "sv_save_args_tokens_one_time": 819,
+    "sv_search_args_tokens": 8,
+    "sv_search_result_tokens": 77,
+    "tool_definition_tokens": 679,
+    "without_tokens_per_run": 905
+  },
+  "scenario_b_output_capping": {
+    "200kb": {
+      "raw_bytes": 204855,
+      "raw_lines": 1951,
+      "saved_pct": 97.81710736575512,
+      "saved_tokens": 64886,
+      "sv_exec_args_tokens": 41,
+      "sv_exec_result_text_head": "[ok] exit=0 risk=low run_id=run_20261219T004657_9a6097371a0a\n1 ms)\n2026-12-18T07:32:12Z INFO  build step 1932: compiling package internal/module12/component_935 ok (52 ms)\n2026-12-18T07:32:13Z INFO  build step 1933: compiling package internal/module13/component_936 ok (53 ms)\n2026-12-18T07:32:14Z IN...",
+      "sv_exec_result_tokens": 1407,
+      "with_tokens": 1448,
+      "without_tokens": 66334
+    },
+    "50kb": {
+      "raw_bytes": 51240,
+      "raw_lines": 488,
+      "saved_pct": 91.2970106075217,
+      "saved_tokens": 15148,
+      "sv_exec_args_tokens": 41,
+      "sv_exec_result_text_head": "[ok] exit=0 risk=low run_id=run_20261219T004656_a42852d009a5\n8 ms)\n2026-12-18T07:07:49Z INFO  build step 0469: compiling package internal/module29/component_469 ok (29 ms)\n2026-12-18T07:07:50Z INFO  build step 0470: compiling package internal/module30/component_470 ok (30 ms)\n2026-12-18T07:07:51Z IN...",
+      "sv_exec_result_tokens": 1403,
+      "with_tokens": 1444,
+      "without_tokens": 16592
+    }
+  },
+  "scenario_c_cache_vs_no_cache": {
+    "cold_latency_ms": 14400,
+    "cold_tokens_first_use": 972,
+    "no_cache_tokens_per_run": 870,
+    "note": "cost units: input token = 1, output token = 5, cached input read = 0.1. Relative only; not real prices.",
+    "points": [
+      {
+        "runs": 1,
+        "no_cache_tokens": 870,
+        "scriptvault_tokens_defs_once": 1651,
+        "saved_pct_defs_once": -89.77011494252874,
+        "no_cache_cost_units": 3838,
+        "scriptvault_cost_units_prompt_cached_defs": 4818.9,
+        "scriptvault_cost_units_defs_uncached_every_request": 5430
+      },
+      {
+        "runs": 2,
+        "no_cache_tokens": 1740,
+        "scriptvault_tokens_defs_once": 1846,
+        "saved_pct_defs_once": -6.091954022988506,
+        "no_cache_cost_units": 7676,
+        "scriptvault_cost_units_prompt_cached_defs": 5205.7,
+        "scriptvault_cost_units_defs_uncached_every_request": 7039
+      },
+      {
+        "runs": 3,
+        "no_cache_tokens": 2610,
+        "scriptvault_tokens_defs_once": 2041,
+        "saved_pct_defs_once": 21.800766283524904,
+        "no_cache_cost_units": 11514,
+        "scriptvault_cost_units_prompt_cached_defs": 5592.5,
+        "scriptvault_cost_units_defs_uncached_every_request": 8648
+      },
+      {
+        "runs": 5,
+        "no_cache_tokens": 4350,
+        "scriptvault_tokens_defs_once": 2431,
+        "saved_pct_defs_once": 44.11494252873563,
+        "no_cache_cost_units": 19190,
+        "scriptvault_cost_units_prompt_cached_defs": 6366.1,
+        "scriptvault_cost_units_defs_uncached_every_request": 11866
+      },
+      {
+        "runs": 10,
+        "no_cache_tokens": 8700,
+        "scriptvault_tokens_defs_once": 3406,
+        "saved_pct_defs_once": 60.85057471264368,
+        "no_cache_cost_units": 38380,
+        "scriptvault_cost_units_prompt_cached_defs": 8300.1,
+        "scriptvault_cost_units_defs_uncached_every_request": 19911
+      },
+      {
+        "runs": 20,
+        "no_cache_tokens": 17400,
+        "scriptvault_tokens_defs_once": 5356,
+        "saved_pct_defs_once": 69.2183908045977,
+        "no_cache_cost_units": 76760,
+        "scriptvault_cost_units_prompt_cached_defs": 12168.1,
+        "scriptvault_cost_units_defs_uncached_every_request": 36001
+      }
+    ],
+    "tool_definition_tokens": 679,
+    "warm_latency_median_ms": 9936,
+    "warm_tokens_per_reuse": 195
+  },
+  "assumptions": [
+    "Without ScriptVault: every run the model writes the full script into a shell tool call (output tokens) and receives the full stdout (input tokens).",
+    "With ScriptVault: every reuse = sv_search + sv_run, counting the JSON arguments the model writes and the full tool results it receives (structuredContent + text).",
+    "Tool definitions (630 tokens) are sent with every model request while the server is connected. Three overhead models are reported: charged once per session, once per reuse (search+run in one request), and twice per reuse (search and run in separate requests).",
+    "Without ScriptVault the shell tool definition overhead is NOT counted, which favours the baseline.",
+    "The one-time cost of writing the script for sv_save is not amortised; it is the same as writing it once without ScriptVault."
+  ]
+}
