@@ -77,6 +77,10 @@ func (b *syncLimitedBuffer) String() string {
 	return b.buf.String()
 }
 
+// IsWindowsStoreStub reports whether path is a Microsoft Store app-execution
+// alias (for example the python3.exe that only opens the Store).
+func IsWindowsStoreStub(path string) bool { return isWindowsStoreStub(path) }
+
 func isWindowsStoreStub(path string) bool {
 	if runtime.GOOS != "windows" {
 		return false

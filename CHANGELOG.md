@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-19
+
+### Fixed
+- `sv doctor` now resolves runtimes with the same logic as `sv_run` / `sv_exec`. Before, it used a plain `PATH` lookup, so on Windows it listed the WSL launcher (`System32\bash.exe`) as `bash`, reported `sh` as missing even with Git for Windows installed, and showed the Microsoft Store `python3` stub as OK. It now shows Git Bash, honours `[runtimes]` in `config.toml`, and warns about Store stubs.
+
 ## [0.2.0] - 2026-12-19
 
 First public release.

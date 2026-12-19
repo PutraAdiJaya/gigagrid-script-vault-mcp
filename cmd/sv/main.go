@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -688,12 +687,20 @@ func cmdDoctor() *cobra.Command {
 			fmt.Printf("No-elicitation fallback: %s\n", cfg.Policy.NoElicitationFallback)
 			fmt.Printf("Confirm new/changed scripts: %v\n", cfg.Policy.ConfirmNewOrChanged)
 
+			// Resolve runtimes with the runner's own logic so doctor reports
+			// exactly what sv_run / sv_exec will launch (Git Bash detection,
+			// [runtimes] overrides from config.toml, Store stub handling).
 			fmt.Println("\nRuntimes:")
-			for _, rt := range []string{"pwsh", "powershell", "bash", "sh", "cmd.exe", "python3", "python", "node"} {
-				if p, err := exec.LookPath(rt); err == nil {
+			rn := runner.New(home, cfg, nil, nil)
+			for _, rt := range []string{"powershell", "bash", "sh", "cmd", "python", "node"} {
+				p, _, err := rn.ResolveRuntime(rt)
+				switch {
+				case err != nil:
+					fmt.Printf("  %-12s missing (%v)\n", rt, err)
+				case runner.IsWindowsStoreStub(p):
+					fmt.Printf("  %-12s WARNING Microsoft Store stub, not a real install (%s); set [runtimes].%s in config.toml\n", rt, p, rt)
+				default:
 					fmt.Printf("  %-12s OK (%s)\n", rt, p)
-				} else {
-					fmt.Printf("  %-12s missing\n", rt)
 				}
 			}
 			toks, _ := stats.MeasureToolDefTokens()
