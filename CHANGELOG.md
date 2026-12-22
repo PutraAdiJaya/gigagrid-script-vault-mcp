@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+### Added
+- **Warm PowerShell worker (Windows, experimental, off by default).** With `warm_powershell = true` in `config.toml` or `SV_WARM_POWERSHELL=1`, `sv serve` keeps one PowerShell process running and executes each `powershell` run in a fresh runspace inside it, so runs skip the 1–2 s process start. Measured over MCP on the same machine: `Write-Output ok` 5,198 → 710 ms (7.3×), `Get-ChildItem | Select-Object -First 5` 6,754 → 1,101 ms (6.1×), `git status --short` 8,420 → 4,153 ms (2.0×). Evidence in `docs/evidence/latency-warm-powershell.json`; reproduce with `bench/latency/warm-vs-cold.ps1`.
+  - Runs stay isolated: variables, functions, the current directory and `$env:` changes are reset after each run.
+  - Exit codes follow `pwsh -Command` (`exit N`, terminating errors, `$?` of the last statement). Requests travel on a private pipe, so child processes still get an empty stdin.
+  - A timeout kills the worker's whole process tree and a replacement starts in the background. Runs that find the worker busy, starting or broken fall back to the normal cold spawn.
+- Tests: `TestWarmMatchesCold` (17 snippets compared with the cold path), `TestWarmAllowsUsingStatement`, `TestWarmUsesWorkerAndIsolatesRuns`, `TestWarmTimeoutRecovers`.
+- Latency benchmark `bench/latency/warm-vs-cold.ps1` (MCP JSON-RPC client in PowerShell; cold and warm servers side by side).
+
+### Notes
+- With the warm worker, output is plain text; a cold `pwsh` adds ANSI colour codes.
+- With the warm worker, code that starts with `using namespace` works. On the cold path it still fails, because the UTF-8 console setup is put in front of the code.
+- Assemblies loaded with `Add-Type` stay in the warm worker until `sv serve` exits.
+
 ## [0.2.1] - 2026-12-19
 
 ### Fixed

@@ -1,0 +1,35 @@
+{
+  "title": "sv_exec latency: warm PowerShell worker vs cold spawn",
+  "generated_at": "2026-12-22T15:04:29Z",
+  "script": "bench/latency/warm-vs-cold.ps1",
+  "method": [
+    "Two `sv serve` processes from the same build talk JSON-RPC over stdio to a PowerShell client: one with SV_WARM_POWERSHELL=0 (cold), one with SV_WARM_POWERSHELL=1 (warm).",
+    "The client waits until the warm server answers `$PID` with the same worker PID twice, then runs each case once as warm-up and 7 timed times per mode.",
+    "roundtrip = tools/call sv_exec sent -> response read, measured by the client. runner = duration_ms reported by sv itself.",
+    "All cases use runtime=powershell (pwsh 7) and cwd = the repository."
+  ],
+  "host": {
+    "os": "Windows 11 Pro 10.0.26220",
+    "powershell": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+    "condition": "CPU load at 100% during the run (other builds, gopls and a runaway background process). Absolute numbers are inflated; compare the two modes, which ran side by side under the same load."
+  },
+  "results": [
+    { "case": "Write-Output ok", "cold_roundtrip_median_ms": 5198, "warm_roundtrip_median_ms": 710, "speedup": 7.3, "cold_min_max_ms": [3391, 9289], "warm_min_max_ms": [296, 949], "cold_runner_median_ms": 5159, "warm_runner_median_ms": 430 },
+    { "case": "Get-ChildItem | Select-Object -First 5 | Format-Table", "cold_roundtrip_median_ms": 6754, "warm_roundtrip_median_ms": 1101, "speedup": 6.1, "cold_min_max_ms": [5082, 8885], "warm_min_max_ms": [421, 1843], "cold_runner_median_ms": 6481, "warm_runner_median_ms": 965 },
+    { "case": "git status --short", "cold_roundtrip_median_ms": 8420, "warm_roundtrip_median_ms": 4153, "speedup": 2.0, "cold_min_max_ms": [7368, 13866], "warm_min_max_ms": [2397, 9051], "cold_runner_median_ms": 8379, "warm_runner_median_ms": 4093 },
+    { "case": "Write-Output $env:USERNAME; Write-Error boom", "cold_roundtrip_median_ms": 7527, "warm_roundtrip_median_ms": 3672, "speedup": 2.0, "cold_min_max_ms": [6388, 8951], "warm_min_max_ms": [2429, 7298], "cold_runner_median_ms": 7426, "warm_runner_median_ms": 3491 }
+  ],
+  "baseline_same_host_lighter_load": {
+    "note": "Earlier run of bench-latency (same machine, before the load peak): where the time goes. Medians of 7.",
+    "inshell_write_output_ms": 0.1,
+    "spawn_cmd_ms": 547,
+    "spawn_pwsh_noprofile_ms": 1367,
+    "spawn_powershell5_noprofile_ms": 1269,
+    "spawn_node_ms": 370,
+    "mcp_sv_exec_powershell_cold_roundtrip_ms": 1885,
+    "mcp_sv_exec_cmd_roundtrip_ms": 389,
+    "mcp_sv_search_roundtrip_ms": 91,
+    "conclusion": "MCP itself adds about 0.1 s (sv_search); the cost of sv_exec is starting a new process, largest for PowerShell."
+  },
+  "correctness": "internal/runner/pswarm_windows_test.go: TestWarmMatchesCold (17 snippets: same status and exit code; same output, or the same error message), TestWarmAllowsUsingStatement, TestWarmUsesWorkerAndIsolatesRuns, TestWarmTimeoutRecovers all pass."
+}

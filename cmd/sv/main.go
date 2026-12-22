@@ -93,6 +93,8 @@ func cmdServe() *cobra.Command {
 				return err
 			}
 			defer app.Index.Close()
+			app.Runner.Prewarm()
+			defer app.Runner.Close()
 
 			srv := mcpserver.NewServer(app)
 			return srv.Run(context.Background(), &mcp.StdioTransport{})

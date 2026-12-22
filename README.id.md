@@ -222,6 +222,7 @@ confidence_threshold = 0.8
 suggest_save_after_runs = 3
 log_retention_days = 14
 extra_high_risk_patterns = []
+warm_powershell = false   # Windows: satu proses PowerShell tetap hidup (eksperimental, lihat di bawah)
 
 [policy]
 no_elicitation_fallback = "cli"   # "cli" | "deny"
@@ -235,6 +236,27 @@ cmd = ""
 python = ""
 node = ""
 ```
+
+### PowerShell lebih cepat di Windows (eksperimental)
+
+Biasanya setiap `sv_run` / `sv_exec` menyalakan proses baru. Di Windows itulah bagian yang lambat: `pwsh` baru butuh 1–2 detik untuk start, sedangkan round trip MCP-nya sendiri sekitar 0,1 detik (`sv_search`). Dengan `warm_powershell = true` (atau variabel lingkungan `SV_WARM_POWERSHELL=1`), `sv serve` menjaga satu proses PowerShell tetap hidup dan memberi setiap run `powershell` runspace baru di dalamnya.
+
+- Setiap run tetap mulai bersih: variabel, fungsi, direktori kerja, dan perubahan `$env:` tidak terbawa ke run berikutnya.
+- Exit code, output, serta `SV_ARG_*` / secret berperilaku sama seperti run cold. Output berupa teks polos, tanpa kode warna ANSI yang ditambahkan `pwsh` cold.
+- Timeout mematikan worker beserta semua proses yang dijalankannya; worker baru disiapkan di latar belakang. Run yang datang saat worker sibuk, sedang start, atau rusak memakai cold spawn biasa.
+- Assembly yang dimuat dengan `Add-Type` tetap termuat di worker sampai `sv serve` berhenti.
+- Runtime lain (`cmd`, `bash`, `python`, `node`) dan platform lain tidak berubah.
+
+**Bukti** (`docs/evidence/latency-warm-powershell.json`, ulangi dengan `pwsh -File bench/latency/warm-vs-cold.ps1`): median round trip `sv_exec` lewat MCP, 7 run per kasus, kedua server berjalan berdampingan di mesin Windows 11 yang sama:
+
+| Perintah | Cold | Warm | Lebih cepat |
+| --- | ---: | ---: | ---: |
+| `Write-Output ok` | 5.198 ms | 710 ms | 7,3× |
+| `Get-ChildItem \| Select-Object -First 5` | 6.754 ms | 1.101 ms | 6,1× |
+| `git status --short` | 8.420 ms | 4.153 ms | 2,0× |
+| output + `Write-Error` | 7.527 ms | 3.672 ms | 2,0× |
+
+CPU mesin sedang 100% saat pengukuran ini, jadi waktu absolutnya tinggi; yang penting adalah perbandingannya. Perintah yang menjalankan program lain (seperti `git`) mendapat percepatan lebih kecil, karena program itu tetap start dari awal.
 
 ---
 

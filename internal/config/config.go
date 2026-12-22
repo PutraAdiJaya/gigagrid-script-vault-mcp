@@ -30,18 +30,22 @@ type PolicyConfig struct {
 }
 
 type Config struct {
-	AllowedRoots          []string      `toml:"allowed_roots"`
-	DefaultTimeoutSec     int           `toml:"default_timeout_sec"`
-	MaxTimeoutSec         int           `toml:"max_timeout_sec"`
-	MaxOutputChars        int           `toml:"max_output_chars"`
-	MaxArgsBytes          int           `toml:"max_args_bytes"`
-	MaxCodeBytes          int           `toml:"max_code_bytes"`
-	ConfidenceThreshold   float64       `toml:"confidence_threshold"`
-	SuggestSaveAfterRuns  int           `toml:"suggest_save_after_runs"`
-	LogRetentionDays      int           `toml:"log_retention_days"`
-	ExtraHighRiskPatterns []string      `toml:"extra_high_risk_patterns"`
-	Policy                PolicyConfig  `toml:"policy"`
-	Runtimes              RuntimeConfig `toml:"runtimes"`
+	AllowedRoots          []string `toml:"allowed_roots"`
+	DefaultTimeoutSec     int      `toml:"default_timeout_sec"`
+	MaxTimeoutSec         int      `toml:"max_timeout_sec"`
+	MaxOutputChars        int      `toml:"max_output_chars"`
+	MaxArgsBytes          int      `toml:"max_args_bytes"`
+	MaxCodeBytes          int      `toml:"max_code_bytes"`
+	ConfidenceThreshold   float64  `toml:"confidence_threshold"`
+	SuggestSaveAfterRuns  int      `toml:"suggest_save_after_runs"`
+	LogRetentionDays      int      `toml:"log_retention_days"`
+	ExtraHighRiskPatterns []string `toml:"extra_high_risk_patterns"`
+	// WarmPowerShell keeps one PowerShell process alive in `sv serve` (Windows only)
+	// so powershell runs skip process startup. Experimental; off by default.
+	// The SV_WARM_POWERSHELL=1 environment variable also turns it on.
+	WarmPowerShell bool          `toml:"warm_powershell"`
+	Policy         PolicyConfig  `toml:"policy"`
+	Runtimes       RuntimeConfig `toml:"runtimes"`
 }
 
 func Default() *Config {

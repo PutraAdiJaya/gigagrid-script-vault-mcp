@@ -220,6 +220,7 @@ confidence_threshold = 0.8
 suggest_save_after_runs = 3
 log_retention_days = 14
 extra_high_risk_patterns = []
+warm_powershell = false   # Windows: keep one PowerShell process warm (experimental, see below)
 
 [policy]
 no_elicitation_fallback = "cli"   # "cli" | "deny"
@@ -233,6 +234,27 @@ cmd = ""
 python = ""
 node = ""
 ```
+
+### Faster PowerShell on Windows (experimental)
+
+Each `sv_run` / `sv_exec` normally starts a new process. On Windows that is the slow part: a new `pwsh` takes 1–2 seconds to start, while the MCP round trip itself is about 0.1 s (`sv_search`). With `warm_powershell = true` (or the environment variable `SV_WARM_POWERSHELL=1`), `sv serve` keeps one PowerShell process running and gives every `powershell` run a fresh runspace inside it.
+
+- Each run still starts clean: variables, functions, the current directory and `$env:` changes do not carry over to the next run.
+- Exit codes, output and `SV_ARG_*` / secrets behave as in a cold run. Output is plain text, without the ANSI colour codes a cold `pwsh` adds.
+- A timeout kills the worker and everything it started; a new worker starts in the background. Runs that arrive while the worker is busy, starting or broken use the normal cold spawn.
+- Assemblies loaded with `Add-Type` stay loaded in the worker until `sv serve` exits.
+- Other runtimes (`cmd`, `bash`, `python`, `node`) and other platforms are unchanged.
+
+**Evidence** (`docs/evidence/latency-warm-powershell.json`, reproduce with `pwsh -File bench/latency/warm-vs-cold.ps1`): median `sv_exec` round trip over MCP, 7 runs per case, both servers side by side on the same Windows 11 machine:
+
+| Command | Cold | Warm | Faster |
+| --- | ---: | ---: | ---: |
+| `Write-Output ok` | 5,198 ms | 710 ms | 7.3× |
+| `Get-ChildItem \| Select-Object -First 5` | 6,754 ms | 1,101 ms | 6.1× |
+| `git status --short` | 8,420 ms | 4,153 ms | 2.0× |
+| output + `Write-Error` | 7,527 ms | 3,672 ms | 2.0× |
+
+The machine's CPU was at 100% during this run, so the absolute times are high; the ratio is the point. Commands that start their own programs (such as `git`) gain less, because those programs still start fresh.
 
 ---
 

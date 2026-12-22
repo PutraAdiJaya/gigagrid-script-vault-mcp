@@ -222,6 +222,7 @@ confidence_threshold = 0.8
 suggest_save_after_runs = 3
 log_retention_days = 14
 extra_high_risk_patterns = []
+warm_powershell = false   # Windows：保持一個 PowerShell 行程常駐（實驗性，見下文）
 
 [policy]
 no_elicitation_fallback = "cli"   # "cli" | "deny"
@@ -235,6 +236,27 @@ cmd = ""
 python = ""
 node = ""
 ```
+
+### Windows 上更快的 PowerShell（實驗性）
+
+每次 `sv_run` / `sv_exec` 通常都會啟動一個新行程。在 Windows 上這正是慢的部分：新的 `pwsh` 需要 1–2 秒才能啟動，而 MCP 往返本身只有約 0.1 秒（`sv_search`）。設定 `warm_powershell = true`（或環境變數 `SV_WARM_POWERSHELL=1`）後，`sv serve` 會保持一個 PowerShell 行程常駐，並為每次 `powershell` 執行在其中建立全新的 runspace。
+
+- 每次執行仍從乾淨狀態開始：變數、函式、目前目錄與 `$env:` 的變更不會帶到下一次執行。
+- 結束代碼、輸出以及 `SV_ARG_*` / 機密的行為與冷啟動相同。輸出為純文字，不含冷啟動 `pwsh` 會加入的 ANSI 色碼。
+- 逾時會終止 worker 及其啟動的所有行程，並在背景啟動新的 worker。worker 忙碌、啟動中或故障時到達的執行，會改用一般的冷啟動。
+- 以 `Add-Type` 載入的組件會留在 worker 中，直到 `sv serve` 結束。
+- 其他執行環境（`cmd`、`bash`、`python`、`node`）與其他平台不受影響。
+
+**佐證**（`docs/evidence/latency-warm-powershell.json`，可用 `pwsh -File bench/latency/warm-vs-cold.ps1` 重現）：透過 MCP 的 `sv_exec` 往返時間中位數，每個案例 7 次，兩個伺服器在同一台 Windows 11 機器上並行：
+
+| 指令 | 冷啟動 | 常駐 | 加速 |
+| --- | ---: | ---: | ---: |
+| `Write-Output ok` | 5,198 ms | 710 ms | 7.3× |
+| `Get-ChildItem \| Select-Object -First 5` | 6,754 ms | 1,101 ms | 6.1× |
+| `git status --short` | 8,420 ms | 4,153 ms | 2.0× |
+| 輸出 + `Write-Error` | 7,527 ms | 3,672 ms | 2.0× |
+
+量測期間機器 CPU 為 100%，因此絕對時間偏高；重點在於比例。會啟動其他程式的指令（例如 `git`）加速較少，因為那些程式仍需重新啟動。
 
 ---
 

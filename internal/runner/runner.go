@@ -157,10 +157,41 @@ type Runner struct {
 	cfg     *config.Config
 	idx     *index.Index
 	secrets secrets.Provider
+	warm    *warmPool // nil unless Prewarm enabled it
 }
 
 func New(home string, cfg *config.Config, idx *index.Index, sec secrets.Provider) *Runner {
 	return &Runner{home: home, cfg: cfg, idx: idx, secrets: sec}
+}
+
+// WarmPowerShellEnabled reports whether warm PowerShell workers are switched on
+// by config (warm_powershell) or by SV_WARM_POWERSHELL=1.
+func (r *Runner) WarmPowerShellEnabled() bool {
+	return r.cfg.WarmPowerShell || os.Getenv("SV_WARM_POWERSHELL") == "1"
+}
+
+// Prewarm starts the warm PowerShell worker in the background when enabled.
+// Call it once, before the runner is used concurrently (sv serve does).
+// Runs that arrive before the worker is ready use a cold spawn.
+func (r *Runner) Prewarm() {
+	if r.warm != nil || !r.WarmPowerShellEnabled() {
+		return
+	}
+	bin, _, err := r.ResolveRuntime("powershell")
+	if err != nil {
+		return
+	}
+	r.warm = newWarmPool(bin, withGitUnixTools(buildCleanEnv(nil, nil), bin))
+	if r.warm != nil {
+		r.warm.start()
+	}
+}
+
+// Close stops the warm worker, if any.
+func (r *Runner) Close() {
+	if r.warm != nil {
+		r.warm.close()
+	}
 }
 
 func DefaultExecRuntime() string {
@@ -389,6 +420,15 @@ func (r *Runner) execute(
 	red *redact.Redactor,
 ) (*Result, error) {
 	start := time.Now()
+	rtName := strings.ToLower(strings.TrimSpace(req.Runtime))
+	if rtName == "" {
+		rtName = DefaultExecRuntime()
+	}
+	if r.warm != nil && rtName == "powershell" {
+		if res, ok := r.executeWarm(ctx, runID, cmdHash, startedAt, argsJSON, cwd, timeoutSec, req, secMap, red, start); ok {
+			return res, nil
+		}
+	}
 	args := append([]string{}, baseArgs...)
 	args = append(args, execCode)
 
@@ -466,8 +506,6 @@ func (r *Runner) execute(
 		_ = stderrPipe.Close()
 	}
 
-	durMS := time.Since(start).Milliseconds()
-
 	exitCode := 0
 	status := "ok"
 	if timedOut {
@@ -482,9 +520,68 @@ func (r *Runner) execute(
 			exitCode = 1
 		}
 	}
+	return r.finish(runID, cmdHash, startedAt, argsJSON, req, start, status, exitCode, outBuf.String(), errBuf.String(), red), nil
+}
 
-	stdoutStr := red.Redact(outBuf.String())
-	stderrStr := red.Redact(errBuf.String())
+// executeWarm runs a powershell request on the warm worker. ok=false means the
+// worker could not take it and nothing ran; the caller then spawns cold.
+func (r *Runner) executeWarm(
+	ctx context.Context,
+	runID, cmdHash, startedAt, argsJSON, cwd string,
+	timeoutSec int,
+	req Request,
+	secMap map[string]string,
+	red *redact.Redactor,
+	start time.Time,
+) (*Result, bool) {
+	dir := filepath.Join(r.home, "runs")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, false
+	}
+	file := filepath.Join(dir, runID+".ps1")
+	// The trailing line records $? of the last statement, so the worker can give
+	// the exit code `pwsh -Command` would; an `exit N` skips it. The BOM keeps
+	// Windows PowerShell 5.1 reading the file as UTF-8.
+	body := "\ufeff" + req.Code + "\n$global:__sv_warm_q = $?\n"
+	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+		return nil, false
+	}
+	defer os.Remove(file)
+
+	env := make(map[string]string, len(req.Args)+len(secMap))
+	for k, v := range req.Args {
+		env["SV_ARG_"+k] = v
+	}
+	for k, v := range secMap {
+		env[k] = v
+	}
+	stdout, stderr, exitCode, timedOut, ok := r.warm.run(ctx, file, cwd, env, time.Duration(timeoutSec)*time.Second)
+	if !ok {
+		return nil, false
+	}
+	status := "ok"
+	switch {
+	case timedOut:
+		status, exitCode = "timeout", -1
+	case exitCode != 0:
+		status = "failed"
+	}
+	return r.finish(runID, cmdHash, startedAt, argsJSON, req, start, status, exitCode, stdout, stderr, red), true
+}
+
+// finish redacts and stores the output of a completed run and builds its Result.
+func (r *Runner) finish(
+	runID, cmdHash, startedAt, argsJSON string,
+	req Request,
+	start time.Time,
+	status string,
+	exitCode int,
+	stdoutRaw, stderrRaw string,
+	red *redact.Redactor,
+) *Result {
+	durMS := time.Since(start).Milliseconds()
+	stdoutStr := red.Redact(stdoutRaw)
+	stderrStr := red.Redact(stderrRaw)
 	combined := combineStreams(stdoutStr, stderrStr)
 
 	_ = r.writeRunLogs(runID, stdoutStr, stderrStr, combined)
@@ -519,7 +616,7 @@ func (r *Runner) execute(
 		Truncated:  truncated,
 		TotalBytes: totalBytes,
 		CmdHash:    cmdHash,
-	}, nil
+	}
 }
 
 func wrapCodeForUTF8(rt, code string) string {
