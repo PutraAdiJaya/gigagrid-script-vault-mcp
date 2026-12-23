@@ -256,6 +256,20 @@ Each `sv_run` / `sv_exec` normally starts a new process. On Windows that is the 
 
 The machine's CPU was at 100% during this run, so the absolute times are high; the ratio is the point. Commands that start their own programs (such as `git`) gain less, because those programs still start fresh.
 
+**Compared with a terminal shell** (`docs/evidence/latency-terminal-vs-mcp.json`, reproduce with `pwsh -File bench/latency/terminal-vs-mcp.ps1`): the same commands typed into an already-open `pwsh` (what a terminal panel tab does) against `sv_exec`, sv 0.3.0, median of 7:
+
+| Command | Terminal shell | `sv_exec` cold | `sv_exec` warm |
+| --- | ---: | ---: | ---: |
+| `Write-Output ok` | 0.4 ms | 41,744 ms | 5,665 ms |
+| `Get-ChildItem \| Select-Object -First 5` | 18 ms | 18,475 ms | 2,561 ms |
+| `git status --short` | 1,535 ms | 9,776 ms | 1,432 ms |
+| output + `Write-Error` | 47 ms | 3,155 ms | 995 ms |
+
+- Warm is 3–7× faster than cold in every row.
+- For commands that start another program (`git`, `go`, `npm`), warm is on par with the terminal: both wait for that program to start.
+- For short pure-PowerShell commands the terminal is still much faster; warm keeps some overhead per run (a new runspace, a temp script file that antivirus scans, the run log).
+- The CPU was at about 99% and its load changed during the run, so compare within a row. Agent-side costs are not counted: a terminal panel needs a call to run and another to read, and returns the full output; `sv_exec` is one call with capped, redacted output.
+
 ---
 
 ## 7. Token Savings Overview

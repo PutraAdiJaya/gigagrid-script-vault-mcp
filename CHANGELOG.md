@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
+Documentation and benchmark only; the binaries are built from the same code as 0.3.0.
+
+### Added
+- Benchmark `bench/latency/terminal-vs-mcp.ps1`: the same PowerShell commands in an already-open terminal shell, through `sv_exec` cold, and through `sv_exec` with the warm worker. Results in `docs/evidence/latency-terminal-vs-mcp.json`.
+- README (English, Bahasa Indonesia, 繁體中文): "Compared with a terminal shell" table. Warm is 3–7× faster than cold in every case and on par with the terminal for commands that start another program (`git status --short`: terminal 1,535 ms, warm 1,432 ms); for short pure-PowerShell commands the terminal is still much faster.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

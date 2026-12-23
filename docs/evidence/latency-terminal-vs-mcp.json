@@ -1,0 +1,28 @@
+{
+  "title": "Terminal panel vs sv_exec over MCP (cold and warm PowerShell)",
+  "generated_at": "2026-12-22T18:31:00Z",
+  "sv_version": "0.3.0",
+  "script": "bench/latency/terminal-vs-mcp.ps1",
+  "method": [
+    "terminal: the command runs inside an already-running pwsh 7 shell (what a terminal panel tab does), timed with Measure-Command.",
+    "mcp_cold / mcp_warm: tools/call sv_exec (runtime=powershell) to two `sv serve` processes, SV_WARM_POWERSHELL=0 and =1, timed by the client from request to response.",
+    "One warm-up run per case and mode, then 7 timed runs; medians reported. The three modes run one after another per case."
+  ],
+  "host": {
+    "os": "Windows 11 Pro 10.0.26220",
+    "powershell": "7.6.11",
+    "condition": "CPU load about 99% and changing during the run, so absolute times swing a lot (cold Write-Output 41.7 s vs cold Write-Error case 3.2 s). Compare modes within a row."
+  },
+  "results": [
+    { "case": "Write-Output ok", "terminal_ms": 0.4, "mcp_cold_ms": 41744, "mcp_warm_ms": 5665, "warm_vs_cold": 7.4 },
+    { "case": "Get-ChildItem | Select-Object -First 5 | Format-Table", "terminal_ms": 18.3, "mcp_cold_ms": 18475, "mcp_warm_ms": 2561, "warm_vs_cold": 7.2 },
+    { "case": "git status --short", "terminal_ms": 1534.6, "mcp_cold_ms": 9776, "mcp_warm_ms": 1432, "warm_vs_cold": 6.8 },
+    { "case": "Write-Output $env:USERNAME; Write-Error boom", "terminal_ms": 47.3, "mcp_cold_ms": 3155, "mcp_warm_ms": 995, "warm_vs_cold": 3.2 }
+  ],
+  "findings": [
+    "Warm is 3-7x faster than cold for every case.",
+    "For commands that start another program (git), warm matches the terminal: both pay that program's start-up.",
+    "For pure PowerShell commands the terminal is still far faster; warm keeps about 1-5 s of overhead under this load (new runspace, temp .ps1 scanned by antivirus, run log and index writes).",
+    "Not counted: on the agent side a terminal panel needs two tool calls (run, then read) and returns uncapped output; sv_exec is one call with capped, redacted output."
+  ]
+}

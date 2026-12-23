@@ -258,6 +258,20 @@ node = ""
 
 量測期間機器 CPU 為 100%，因此絕對時間偏高；重點在於比例。會啟動其他程式的指令（例如 `git`）加速較少，因為那些程式仍需重新啟動。
 
+**與終端機 shell 比較**（`docs/evidence/latency-terminal-vs-mcp.json`，可用 `pwsh -File bench/latency/terminal-vs-mcp.ps1` 重現）：相同指令在已開啟的 `pwsh`（如同終端機面板分頁）中執行，對比 `sv_exec`，sv 0.3.0，7 次的中位數：
+
+| 指令 | 終端機 shell | `sv_exec` 冷啟動 | `sv_exec` 常駐 |
+| --- | ---: | ---: | ---: |
+| `Write-Output ok` | 0.4 ms | 41,744 ms | 5,665 ms |
+| `Get-ChildItem \| Select-Object -First 5` | 18 ms | 18,475 ms | 2,561 ms |
+| `git status --short` | 1,535 ms | 9,776 ms | 1,432 ms |
+| 輸出 + `Write-Error` | 47 ms | 3,155 ms | 995 ms |
+
+- 每一列中，常駐都比冷啟動快 3–7 倍。
+- 對於會啟動其他程式的指令（`git`、`go`、`npm`），常駐與終端機相當：兩者都要等該程式啟動。
+- 對於簡短的純 PowerShell 指令，終端機仍快得多；常駐每次執行仍有一些額外成本（新的 runspace、會被防毒軟體掃描的暫存指令檔、執行記錄）。
+- 量測期間 CPU 約 99% 且負載不斷變化，請在同一列內比較。未計入代理端的成本：終端機面板需要一次呼叫執行、再一次呼叫讀取，且回傳完整輸出；`sv_exec` 只需一次呼叫，輸出經過截斷與遮蔽。
+
 ---
 
 ## 7. Token 節省概覽

@@ -258,6 +258,20 @@ Biasanya setiap `sv_run` / `sv_exec` menyalakan proses baru. Di Windows itulah b
 
 CPU mesin sedang 100% saat pengukuran ini, jadi waktu absolutnya tinggi; yang penting adalah perbandingannya. Perintah yang menjalankan program lain (seperti `git`) mendapat percepatan lebih kecil, karena program itu tetap start dari awal.
 
+**Dibandingkan dengan shell terminal** (`docs/evidence/latency-terminal-vs-mcp.json`, ulangi dengan `pwsh -File bench/latency/terminal-vs-mcp.ps1`): perintah yang sama diketik di `pwsh` yang sudah terbuka (seperti tab terminal panel) dibandingkan dengan `sv_exec`, sv 0.3.0, median dari 7 run:
+
+| Perintah | Shell terminal | `sv_exec` cold | `sv_exec` warm |
+| --- | ---: | ---: | ---: |
+| `Write-Output ok` | 0,4 ms | 41.744 ms | 5.665 ms |
+| `Get-ChildItem \| Select-Object -First 5` | 18 ms | 18.475 ms | 2.561 ms |
+| `git status --short` | 1.535 ms | 9.776 ms | 1.432 ms |
+| output + `Write-Error` | 47 ms | 3.155 ms | 995 ms |
+
+- Warm 3–7× lebih cepat dari cold di setiap baris.
+- Untuk perintah yang menjalankan program lain (`git`, `go`, `npm`), warm setara dengan terminal: keduanya menunggu program itu start.
+- Untuk perintah PowerShell murni yang singkat, terminal masih jauh lebih cepat; warm masih punya overhead per run (runspace baru, file script sementara yang dipindai antivirus, log run).
+- CPU sekitar 99% dan bebannya berubah selama pengukuran, jadi bandingkan dalam satu baris. Biaya di sisi agen tidak dihitung: terminal panel butuh satu panggilan untuk menjalankan dan satu lagi untuk membaca, dan mengembalikan output utuh; `sv_exec` cukup satu panggilan dengan output yang dipotong dan disamarkan.
+
 ---
 
 ## 7. Ringkasan Penghematan Token
