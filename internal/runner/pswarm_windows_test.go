@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/PutraAdiJaya/gigagrid-script-vault-mcp/internal/config"
+	"github.com/PutraAdiJaya/gigagrid-script-vault-mcp/internal/index"
 )
 
 // Generous limits: on a loaded Windows machine PowerShell startup alone can
@@ -22,6 +23,13 @@ const (
 )
 
 func newWarmTestRunners(t *testing.T) (warm, cold *Runner, work string) {
+	t.Helper()
+	return newWarmTestRunnersWithIndex(t, nil)
+}
+
+// newWarmTestRunnersWithIndex is newWarmTestRunners with both runners
+// recording their runs in idx (nil records nothing).
+func newWarmTestRunnersWithIndex(t *testing.T, idx *index.Index) (warm, cold *Runner, work string) {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("spawns PowerShell; skipped in -short")
@@ -34,11 +42,11 @@ func newWarmTestRunners(t *testing.T) (warm, cold *Runner, work string) {
 	work = t.TempDir()
 	cfg := config.Default()
 	cfg.AllowedRoots = []string{work}
-	cold = New(t.TempDir(), cfg, nil, nil)
+	cold = New(t.TempDir(), cfg, idx, nil)
 
 	wcfg := *cfg
 	wcfg.WarmPowerShell = true
-	warm = New(t.TempDir(), &wcfg, nil, nil)
+	warm = New(t.TempDir(), &wcfg, idx, nil)
 	warm.Prewarm()
 	t.Cleanup(warm.Close)
 	if warm.warm == nil {
@@ -91,6 +99,34 @@ func norm(s string) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// The runs table records which runs used the warm worker, so a summary can
+// report it without adding anything to the tool result.
+func TestWarmRunRecordedAsWarm(t *testing.T) {
+	idx, err := index.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer idx.Close()
+	warm, cold, work := newWarmTestRunnersWithIndex(t, idx)
+	runPS(t, cold, work, "Write-Output cold", nil, warmRunTimeout)
+	runPS(t, warm, work, "Write-Output warm", nil, warmRunTimeout)
+	runs, err := idx.SummaryRuns(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var warmN, coldN int
+	for _, r := range runs {
+		if r.Warm {
+			warmN++
+		} else {
+			coldN++
+		}
+	}
+	if warmN != 1 || coldN != 1 {
+		t.Fatalf("want 1 warm and 1 cold run, got warm=%d cold=%d (%+v)", warmN, coldN, runs)
+	}
 }
 
 // TestWarmMatchesCold runs each snippet cold and warm and compares status and

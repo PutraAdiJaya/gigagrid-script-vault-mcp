@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+### Added
+- `sv summary [--since-last] [--hook]`: one-line run summary (runs, script/exec, warm PowerShell, failed, estimated tokens saved). `sv init` installs it as a Claude Code `Stop` hook; the line is a `systemMessage`, shown to the user and not added to the model's context.
+- `sv_search` returns `more: true` when matches were cut off by `limit` (one extra row fetched; no count query). `total` is the number of results returned.
+- The `runs` table records whether a run used the warm PowerShell worker (`warm`).
+
+### Fixed
+- Saving a param without `type` failed with `invalid param type ""`; it now defaults to `string`.
+- `sv_manage rollback` reused an existing version number; it now writes a new version.
+- A save could reuse a version number when snapshots above the active version already existed.
+- Two processes upserting the same script in the opposite order could leave the older version in the index.
+- Atomic file writes retry the rename when Windows briefly denies it (another process holding the file).
+
 ## [0.3.1] - 2026-12-23
 
 Documentation and benchmark only; the binaries are built from the same code as 0.3.0.

@@ -91,6 +91,7 @@ sv init
 - `.cursor/rules/scriptvault.mdc` — 指示 Cursor 在撰寫 shell 腳本前先搜尋／使用 ScriptVault。
 - `CLAUDE.md` — 附加 ScriptVault 使用說明（以安全的標記區隔）。
 - `.claude/settings.json` — 安裝 `PreToolUse` Bash hook（`sv hook-check`），並使用目前執行檔的絕對路徑。再次執行 `sv init` 會取代舊項目，而不是新增第二個。
+- `.claude/settings.json` — 另外安裝 `Stop` hook（`sv summary --since-last --hook`），在每一輪結束時顯示一行摘要，例如 `ScriptVault: 5 runs (3 script, 2 exec) · 1 on warm PowerShell · ~80 tokens saved (est.)`。這行以 `systemMessage` 送出：只顯示給你看，不會加入模型的上下文，因此不耗用 token。沒有執行紀錄時不輸出任何內容。執行次數以 vault 為單位計算，而不是以對話為單位：多個對話共用同一個 `SV_HOME` 時，最先結束的那一輪會回報所有對話的執行。token 數字是估算值（程式碼大小以約 4 位元組為 1 個 token 計，每次執行扣除 60 個 token 的呼叫成本）。
 - `.gitignore` — 若位於 git 儲存庫內，加入 `.scriptvault/`。
 
 既有檔案會自動備份為 `.bak`。
@@ -167,6 +168,7 @@ echo "##SV_SUMMARY##"
 | `sv diff <name> <v1> <v2>` | 比較腳本的兩個已儲存版本 |
 | `sv secret set\|list\|delete [name]` | 管理儲存在作業系統金鑰圈中的機密 |
 | `sv stats` | 顯示使用統計與預估的 token 節省量 |
+| `sv summary [--since-last] [--hook]` | 一行執行摘要；`--since-last` 只回報先前摘要尚未回報的執行；`--hook` 以 Claude Code `systemMessage` 格式輸出 |
 | `sv reindex` | 從 `scripts/*.md` 重建 `index.db` |
 | `sv doctor` | 檢查執行環境、`SV_HOME`、設定與工具 token 預算 |
 

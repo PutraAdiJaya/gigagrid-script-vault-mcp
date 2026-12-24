@@ -274,7 +274,7 @@ func (a *App) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*mcp.
 		in.Limit = 10
 	}
 
-	results, total, err := a.Index.Search(in.Query, in.Tags, in.Limit, in.IncludeDeprecated)
+	results, more, err := a.Index.Search(in.Query, in.Tags, in.Limit, in.IncludeDeprecated)
 	if err != nil {
 		return toolErr("internal", err.Error(), "Run sv reindex to rebuild index.db."), nil
 	}
@@ -294,7 +294,8 @@ func (a *App) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*mcp.
 	return toolOK(map[string]any{
 		"results":   results,
 		"confident": confident,
-		"total":     total,
+		"total":     len(results),
+		"more":      more,
 	}, summary), nil
 }
 
@@ -551,6 +552,7 @@ func (a *App) handleSave(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Ca
 	if len(in.Tags) > 10 || len(in.Aliases) > 8 {
 		return toolErr("invalid_args", "max 10 tags and 8 aliases", "Trim tags or aliases."), nil
 	}
+	store.NormalizeParamsSpec(in.Params)
 	if err := store.ValidateParamsSpec(in.Params); err != nil {
 		return toolErr("invalid_args", err.Error(), "Fix parameter definitions."), nil
 	}

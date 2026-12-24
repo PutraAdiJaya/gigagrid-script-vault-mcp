@@ -80,7 +80,6 @@ func Compute(st *store.Store, idx *index.Index) (*Summary, error) {
 		ToolDefTokens: toolTokens,
 	}
 
-	const avgCallOverhead = 60 // search + run call overhead estimate
 	var stats []ScriptStat
 	for _, sc := range scripts {
 		runs := counts[sc.Name]

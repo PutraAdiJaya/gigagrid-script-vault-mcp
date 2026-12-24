@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -73,6 +74,7 @@ func main() {
 		cmdDiff(),
 		cmdSecret(),
 		cmdStats(),
+		cmdSummary(),
 		cmdReindex(),
 		cmdDoctor(),
 	)
@@ -638,6 +640,49 @@ func cmdStats() *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func cmdSummary() *cobra.Command {
+	var sinceLast, hook bool
+	c := &cobra.Command{
+		Use:   "summary",
+		Short: "One-line run summary; with --hook, a Claude Code Stop hook message that costs no model tokens",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			app, err := openApp()
+			if err != nil {
+				if hook {
+					return nil // a broken vault must never stop the turn from ending
+				}
+				return err
+			}
+			defer app.Index.Close()
+			runs, err := app.Index.SummaryRuns(sinceLast)
+			if err != nil {
+				if hook {
+					return nil
+				}
+				return err
+			}
+			line := stats.SummarizeRuns(app.Store, runs).Line()
+			if hook {
+				// systemMessage is shown to the user and not added to the model's
+				// context. Print nothing when there is nothing to report.
+				if line != "" {
+					out, _ := json.Marshal(map[string]string{"systemMessage": line})
+					fmt.Println(string(out))
+				}
+				return nil
+			}
+			if line == "" {
+				line = "ScriptVault: no runs to report."
+			}
+			fmt.Println(line)
+			return nil
+		},
+	}
+	c.Flags().BoolVar(&sinceLast, "since-last", false, "Only runs no earlier --since-last summary reported, and mark them reported")
+	c.Flags().BoolVar(&hook, "hook", false, `Print {"systemMessage": ...} for a Claude Code Stop hook; silent when empty and on errors`)
+	return c
 }
 
 func cmdReindex() *cobra.Command {

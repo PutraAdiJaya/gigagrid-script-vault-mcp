@@ -89,6 +89,7 @@ This configures:
 - `.cursor/rules/scriptvault.mdc` — instructs Cursor to search/use ScriptVault before writing shell scripts.
 - `CLAUDE.md` — appends ScriptVault usage instructions (safely marked).
 - `.claude/settings.json` — installs the `PreToolUse` Bash hook (`sv hook-check`), using the absolute path of the running binary. Running `sv init` again replaces an older entry instead of adding a second one.
+- `.claude/settings.json` — also installs a `Stop` hook (`sv summary --since-last --hook`) that shows one line at the end of each turn, for example `ScriptVault: 5 runs (3 script, 2 exec) · 1 on warm PowerShell · ~80 tokens saved (est.)`. It is a `systemMessage`: shown to you, not added to the model's context, so it costs no tokens. It prints nothing when there were no runs. Runs are counted per vault, not per chat: with several chats on one `SV_HOME`, the first turn to end reports the runs of all of them. The token figure is an estimate (code size at ~4 bytes per token, minus 60 tokens of call overhead per run).
 - `.gitignore` — adds `.scriptvault/` if inside a git repository.
 
 Existing files are backed up automatically to `.bak`.
@@ -165,6 +166,7 @@ You can manage and run scripts directly from your terminal (terminal commands ar
 | `sv diff <name> <v1> <v2>` | Compare two saved versions of a script |
 | `sv secret set\|list\|delete [name]` | Manage secrets stored in your OS keychain |
 | `sv stats` | Show usage statistics and estimated token savings |
+| `sv summary [--since-last] [--hook]` | One-line run summary; `--since-last` reports only runs no earlier summary reported; `--hook` prints it as a Claude Code `systemMessage` |
 | `sv reindex` | Rebuild `index.db` from `scripts/*.md` |
 | `sv doctor` | Check runtimes, `SV_HOME`, config, and tool token budget |
 

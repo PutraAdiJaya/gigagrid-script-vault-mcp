@@ -97,30 +97,20 @@ func mergeClaudeSettings(path, svBin string, rep *Report) error {
 	if hooksMap == nil {
 		hooksMap = map[string]any{}
 	}
-	preList, _ := hooksMap["PreToolUse"].([]any)
-	hookCmd := quoteIfSpaced(svBin) + " hook-check"
-
-	// Drop any earlier hook-check entry (it may point at a bare, non-PATH name)
-	// and write one that uses the current binary.
-	kept := make([]any, 0, len(preList)+1)
-	for _, item := range preList {
-		if m, ok := item.(map[string]any); ok {
-			if b, _ := json.Marshal(m); strings.Contains(string(b), "hook-check") {
-				continue
-			}
-		}
-		kept = append(kept, item)
-	}
-	preList = append(kept, map[string]any{
+	bin := quoteIfSpaced(svBin)
+	setHook(hooksMap, "PreToolUse", "hook-check", map[string]any{
 		"matcher": "Bash",
 		"hooks": []map[string]any{
-			{
-				"type":    "command",
-				"command": hookCmd,
-			},
+			{"type": "command", "command": bin + " hook-check"},
 		},
 	})
-	hooksMap["PreToolUse"] = preList
+	// Stop: a one-line run summary at the end of each turn. Its systemMessage is
+	// shown to the user, not added to the model's context, so it costs no tokens.
+	setHook(hooksMap, "Stop", "summary --since-last", map[string]any{
+		"hooks": []map[string]any{
+			{"type": "command", "command": bin + " summary --since-last --hook"},
+		},
+	})
 	data["hooks"] = hooksMap
 
 	out, err := json.MarshalIndent(data, "", "  ")
@@ -132,6 +122,23 @@ func mergeClaudeSettings(path, svBin string, rep *Report) error {
 	}
 	rep.Changed = append(rep.Changed, path)
 	return nil
+}
+
+// setHook drops any earlier ScriptVault entry for event (found by marker; it may
+// point at a bare, non-PATH name) and appends entry, which uses the current
+// binary. Other tools' hooks are kept.
+func setHook(hooksMap map[string]any, event, marker string, entry map[string]any) {
+	list, _ := hooksMap[event].([]any)
+	kept := make([]any, 0, len(list)+1)
+	for _, item := range list {
+		if m, ok := item.(map[string]any); ok {
+			if b, _ := json.Marshal(m); strings.Contains(string(b), marker) {
+				continue
+			}
+		}
+		kept = append(kept, item)
+	}
+	hooksMap[event] = append(kept, entry)
 }
 
 func quoteIfSpaced(p string) string {

@@ -91,6 +91,7 @@ Perintah ini mengatur:
 - `.cursor/rules/scriptvault.mdc` — menginstruksikan Cursor untuk mencari/memakai ScriptVault sebelum menulis skrip shell.
 - `CLAUDE.md` — menambahkan petunjuk pemakaian ScriptVault (dengan penanda yang aman).
 - `.claude/settings.json` — memasang hook Bash `PreToolUse` (`sv hook-check`) dengan path absolut binary yang sedang berjalan. Menjalankan `sv init` lagi akan menggantikan entri lama, bukan menambah entri kedua.
+- `.claude/settings.json` — juga memasang hook `Stop` (`sv summary --since-last --hook`) yang menampilkan satu baris di akhir setiap giliran, misalnya `ScriptVault: 5 runs (3 script, 2 exec) · 1 on warm PowerShell · ~80 tokens saved (est.)`. Baris ini dikirim sebagai `systemMessage`: tampil untuk Anda, tetapi tidak masuk ke konteks model, jadi tidak memakan token. Kalau tidak ada run, hook tidak mencetak apa pun. Run dihitung per vault, bukan per chat: kalau beberapa chat memakai `SV_HOME` yang sama, giliran yang selesai lebih dulu melaporkan run dari semua chat itu. Angka token adalah estimasi (ukuran kode dengan ~4 byte per token, dikurangi 60 token biaya panggilan per run).
 - `.gitignore` — menambahkan `.scriptvault/` jika berada di dalam repositori git.
 
 File yang sudah ada dicadangkan otomatis ke `.bak`.
@@ -167,6 +168,7 @@ Anda bisa mengelola dan menjalankan skrip langsung dari terminal (perintah termi
 | `sv diff <name> <v1> <v2>` | Bandingkan dua versi tersimpan dari sebuah skrip |
 | `sv secret set\|list\|delete [name]` | Kelola rahasia yang disimpan di keychain OS Anda |
 | `sv stats` | Tampilkan statistik pemakaian dan perkiraan penghematan token |
+| `sv summary [--since-last] [--hook]` | Ringkasan run satu baris; `--since-last` hanya melaporkan run yang belum dilaporkan ringkasan sebelumnya; `--hook` mencetaknya sebagai `systemMessage` Claude Code |
 | `sv reindex` | Bangun ulang `index.db` dari `scripts/*.md` |
 | `sv doctor` | Periksa runtime, `SV_HOME`, konfigurasi, dan anggaran token tool |
 

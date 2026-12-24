@@ -48,6 +48,7 @@ type RunRecord struct {
 	Truncated    bool   `json:"truncated"`
 	OS           string `json:"os"`
 	StartedAt    string `json:"started_at"`
+	Warm         bool   `json:"warm,omitempty"` // ran on the warm PowerShell worker
 }
 
 func Open(home string) (*Index, error) {
@@ -120,7 +121,51 @@ CREATE TABLE IF NOT EXISTS metrics (
 	if _, err := idx.db.Exec(schema); err != nil {
 		return err
 	}
-	return idx.ensureNormHash()
+	if err := idx.ensureNormHash(); err != nil {
+		return err
+	}
+	return idx.ensureRunColumns()
+}
+
+// ensureRunColumns upgrades databases created before run summaries. Runs that
+// already exist count as reported, so the first summary does not dump the
+// whole history.
+func (idx *Index) ensureRunColumns() error {
+	cols, err := idx.columns("runs")
+	if err != nil {
+		return err
+	}
+	if !cols["warm"] {
+		if _, err := idx.db.Exec(`ALTER TABLE runs ADD COLUMN warm INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	if !cols["reported"] {
+		if _, err := idx.db.Exec(`ALTER TABLE runs ADD COLUMN reported INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+		if _, err := idx.db.Exec(`UPDATE runs SET reported = 1`); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (idx *Index) columns(table string) (map[string]bool, error) {
+	rows, err := idx.db.Query(`SELECT name FROM pragma_table_info(?)`, table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out[name] = true
+	}
+	return out, rows.Err()
 }
 
 // ensureNormHash upgrades databases created before near-duplicate detection.
@@ -188,7 +233,7 @@ func upsertScriptTx(tx *sql.Tx, sc *store.Script, removeOldFTS bool) error {
 	if normHash != "" {
 		normArg = normHash
 	}
-	_, err := tx.Exec(`
+	res, err := tx.Exec(`
 INSERT INTO scripts(name, description, tags, runtime, risk, status, trust, version, hash, path, updated_at, norm_hash)
 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(name) DO UPDATE SET
@@ -203,9 +248,15 @@ ON CONFLICT(name) DO UPDATE SET
   path=excluded.path,
   updated_at=excluded.updated_at,
   norm_hash=excluded.norm_hash
+WHERE excluded.version >= scripts.version
 `, sc.Name, sc.Description, tagsCSV, sc.Runtime, sc.Risk, sc.Status, sc.Trust, sc.Version, sc.Hash, sc.Path, now, normArg)
 	if err != nil {
 		return err
+	}
+	// Two sv processes may save the same script and then upsert in the opposite
+	// order: the older version must not overwrite the newer row or its FTS text.
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return nil
 	}
 	if removeOldFTS {
 		if _, err := tx.Exec(`DELETE FROM scripts_fts WHERE name = ?`, sc.Name); err != nil {
@@ -333,7 +384,9 @@ func buildFTSQuery(tokens []string, op string, prefix bool) string {
 	return strings.Join(parts, " "+op+" ")
 }
 
-func (idx *Index) Search(query string, tags []string, limit int, includeDeprecated bool) ([]SearchResult, int, error) {
+// Search returns up to limit ranked matches, and more=true when further
+// matches were cut off by limit.
+func (idx *Index) Search(query string, tags []string, limit int, includeDeprecated bool) ([]SearchResult, bool, error) {
 	if limit <= 0 {
 		limit = 5
 	}
@@ -342,7 +395,7 @@ func (idx *Index) Search(query string, tags []string, limit int, includeDeprecat
 	}
 	tokens := sanitizeFTSTokens(query)
 	if len(tokens) == 0 {
-		return nil, 0, nil
+		return nil, false, nil
 	}
 
 	raw := strings.ToLower(strings.TrimSpace(query))
@@ -350,31 +403,38 @@ func (idx *Index) Search(query string, tags []string, limit int, includeDeprecat
 	// libraries. Widen to prefix matching only when exact tokens fill fewer than
 	// `limit` slots AND the best hit is not already a confident name match, so
 	// partial words ("backu") still find "backup".
-	results, err := idx.runFTSSearch(raw, tokens, "AND", false, tags, limit, includeDeprecated)
+	fetch := limit + 1
+	results, err := idx.runFTSSearch(raw, tokens, "AND", false, tags, fetch, includeDeprecated)
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
+	prefix := false
 	if len(results) < limit && (len(results) == 0 || results[0].Score < confidentNameScore) {
-		results, err = idx.runFTSSearch(raw, tokens, "AND", true, tags, limit, includeDeprecated)
+		prefix = true
+		results, err = idx.runFTSSearch(raw, tokens, "AND", prefix, tags, fetch, includeDeprecated)
 		if err != nil {
-			return nil, 0, err
+			return nil, false, err
 		}
 	}
 	if len(results) == 0 && len(tokens) > 1 {
-		results, err = idx.runFTSSearch(raw, tokens, "OR", true, tags, limit, includeDeprecated)
+		results, err = idx.runFTSSearch(raw, tokens, "OR", prefix, tags, fetch, includeDeprecated)
 		if err != nil {
-			return nil, 0, err
+			return nil, false, err
 		}
 	}
-	return results, len(results), nil
+	// Each stage fetched one row past the page: that extra row tells the caller
+	// "cut off by limit" from "nothing else matches" at no extra query cost
+	// (a COUNT of a broad query costs more than the search itself).
+	more := len(results) > limit
+	if more {
+		results = results[:limit]
+	}
+	return results, more, nil
 }
 
-func (idx *Index) runFTSSearch(rawLower string, tokens []string, op string, prefix bool, tags []string, limit int, includeDeprecated bool) ([]SearchResult, error) {
-	ftsExpr := buildFTSQuery(tokens, op, prefix)
-	var where []string
-	var args []any
-	where = append(where, "scripts_fts MATCH ?")
-	args = append(args, ftsExpr)
+func ftsWhere(tokens []string, op string, prefix bool, tags []string, includeDeprecated bool) (string, []any) {
+	where := []string{"scripts_fts MATCH ?"}
+	args := []any{buildFTSQuery(tokens, op, prefix)}
 	if !includeDeprecated {
 		where = append(where, "s.status = 'active'")
 	}
@@ -386,6 +446,11 @@ func (idx *Index) runFTSSearch(rawLower string, tokens []string, op string, pref
 		where = append(where, "s.tags LIKE ?")
 		args = append(args, "%,"+t+",%")
 	}
+	return strings.Join(where, " AND "), args
+}
+
+func (idx *Index) runFTSSearch(rawLower string, tokens []string, op string, prefix bool, tags []string, limit int, includeDeprecated bool) ([]SearchResult, error) {
+	where, args := ftsWhere(tokens, op, prefix, tags, includeDeprecated)
 	args = append(args, limit)
 
 	sqlStr := fmt.Sprintf(`
@@ -395,7 +460,7 @@ JOIN scripts s ON s.name = scripts_fts.name
 WHERE %s
 ORDER BY rank ASC
 LIMIT ?
-`, strings.Join(where, " AND "))
+`, where)
 
 	rows, err := idx.db.Query(sqlStr, args...)
 	if err != nil {
@@ -442,21 +507,60 @@ func normalizeBM25(bm float64, name, rawLower, slugQuery string) float64 {
 }
 
 func (idx *Index) RecordRun(rec RunRecord) error {
-	trunc := 0
+	trunc, warm := 0, 0
 	if rec.Truncated {
 		trunc = 1
 	}
+	if rec.Warm {
+		warm = 1
+	}
 	_, err := idx.db.Exec(`
-INSERT INTO runs(run_id, kind, script_name, cmd_hash, args_redacted, exit_code, status, duration_ms, out_bytes, truncated, os, started_at)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO runs(run_id, kind, script_name, cmd_hash, args_redacted, exit_code, status, duration_ms, out_bytes, truncated, os, started_at, warm)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(run_id) DO UPDATE SET
   exit_code=excluded.exit_code,
   status=excluded.status,
   duration_ms=excluded.duration_ms,
   out_bytes=excluded.out_bytes,
-  truncated=excluded.truncated
-`, rec.RunID, rec.Kind, rec.ScriptName, rec.CmdHash, rec.ArgsRedacted, rec.ExitCode, rec.Status, rec.DurationMS, rec.OutBytes, trunc, rec.OS, rec.StartedAt)
+  truncated=excluded.truncated,
+  warm=excluded.warm
+`, rec.RunID, rec.Kind, rec.ScriptName, rec.CmdHash, rec.ArgsRedacted, rec.ExitCode, rec.Status, rec.DurationMS, rec.OutBytes, trunc, rec.OS, rec.StartedAt, warm)
 	return err
+}
+
+// SummaryRun is the part of a finished run a usage summary needs.
+type SummaryRun struct {
+	Kind       string
+	ScriptName string
+	Status     string
+	Warm       bool
+}
+
+// SummaryRuns returns finished runs for a usage summary. With claim, it returns
+// only runs no earlier summary reported, and marks them reported in the same
+// statement, so two summaries never report one run twice.
+func (idx *Index) SummaryRuns(claim bool) ([]SummaryRun, error) {
+	q := `SELECT kind, script_name, status, warm FROM runs WHERE status != 'pending'`
+	if claim {
+		q = `UPDATE runs SET reported = 1 WHERE reported = 0 AND status != 'pending' RETURNING kind, script_name, status, warm`
+	}
+	rows, err := idx.db.Query(q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SummaryRun
+	for rows.Next() {
+		var r SummaryRun
+		var kind, name, status sql.NullString
+		var warm int
+		if err := rows.Scan(&kind, &name, &status, &warm); err != nil {
+			return nil, err
+		}
+		r.Kind, r.ScriptName, r.Status, r.Warm = kind.String, name.String, status.String, warm != 0
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (idx *Index) GetRun(runID string) (*RunRecord, error) {

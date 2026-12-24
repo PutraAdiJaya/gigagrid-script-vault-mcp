@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofrs/flock"
 	"gopkg.in/yaml.v3"
@@ -91,6 +92,18 @@ func HashCode(code string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// NormalizeParamsSpec trims and lower-cases each param type in place and gives
+// a param with no type the type "string", the common case callers leave out.
+func NormalizeParamsSpec(params []ParamSpec) {
+	for i := range params {
+		t := strings.ToLower(strings.TrimSpace(params[i].Type))
+		if t == "" {
+			t = "string"
+		}
+		params[i].Type = t
+	}
+}
+
 func ValidateParamsSpec(params []ParamSpec) error {
 	seenLower := make(map[string]string)
 	for _, p := range params {
@@ -162,7 +175,7 @@ func ValidateAndResolveArgs(params []ParamSpec, args map[string]any, cfg *config
 
 		var strVal string
 		switch p.Type {
-		case "string":
+		case "string", "":
 			strVal = fmt.Sprint(val)
 		case "number":
 			switch n := val.(type) {
@@ -286,6 +299,23 @@ func (s *Store) versionPath(name string, version int) string {
 	return filepath.Join(s.versionDir(name), fmt.Sprintf("%d.md", version))
 }
 
+// highestVersion returns the largest snapshot number in the script's version
+// directory, or 0 when there is none. Callers hold the store lock.
+func (s *Store) highestVersion(name string) int {
+	entries, err := os.ReadDir(s.versionDir(name))
+	if err != nil {
+		return 0
+	}
+	hv := 0
+	for _, e := range entries {
+		n, err := strconv.Atoi(strings.TrimSuffix(e.Name(), ".md"))
+		if err == nil && strings.HasSuffix(e.Name(), ".md") && n > hv {
+			hv = n
+		}
+	}
+	return hv
+}
+
 func (s *Store) lock() (*flock.Flock, error) {
 	if err := config.EnsureLayout(s.home); err != nil {
 		return nil, err
@@ -354,6 +384,7 @@ func (s *Store) Save(sc *Script, overwrite bool) (*Script, error) {
 	if !ValidRuntime(sc.Runtime) {
 		return nil, fmt.Errorf("unsupported runtime %q", sc.Runtime)
 	}
+	NormalizeParamsSpec(sc.Params)
 	if err := ValidateParamsSpec(sc.Params); err != nil {
 		return nil, err
 	}
@@ -371,6 +402,11 @@ func (s *Store) Save(sc *Script, overwrite bool) (*Script, error) {
 			return nil, ErrExists
 		}
 		sc.Version = existing.Version + 1
+		// Vaults written by older releases may hold snapshots above the active
+		// version (rollback used to reuse numbers): never overwrite one.
+		if hv := s.highestVersion(sc.Name); hv >= sc.Version {
+			sc.Version = hv + 1
+		}
 	} else if errors.Is(err, ErrNotFound) {
 		sc.Version = 1
 	} else {
@@ -505,12 +541,27 @@ func (s *Store) Rollback(name string, version int) (*Script, error) {
 	}
 	defer func() { _ = fl.Unlock() }()
 
+	current, err := s.readFile(s.scriptPath(name))
+	if err != nil {
+		return nil, err
+	}
 	target, err := s.readFile(s.versionPath(name, version))
 	if err != nil {
 		return nil, err
 	}
+	// A rollback is a new version carrying the old content: version numbers only
+	// grow, so the next save never overwrites a snapshot that already exists.
+	next := current.Version
+	if hv := s.highestVersion(name); hv > next {
+		next = hv
+	}
+	target.Version = next + 1
+	target.Status = current.Status
 	data, err := Marshal(target)
 	if err != nil {
+		return nil, err
+	}
+	if err := writeFileAtomic(s.versionDir(name), s.versionPath(name, target.Version), data); err != nil {
 		return nil, err
 	}
 	if err := writeFileAtomic(filepath.Join(s.home, "scripts"), s.scriptPath(name), data); err != nil {
@@ -632,5 +683,25 @@ func writeFileAtomic(dir, dest string, data []byte) error {
 		return err
 	}
 	_ = os.Chmod(tmpName, 0o600)
-	return os.Rename(tmpName, dest)
+	if err := renameRetry(tmpName, dest); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
+}
+
+// renameRetry retries a failed rename for a short while. Readers do not take the
+// store lock, and on Windows a rename onto a file another sv process has open
+// fails with "Access is denied" until that reader closes it.
+func renameRetry(src, dest string) error {
+	var err error
+	delay := 5 * time.Millisecond
+	for attempt := 0; attempt < 8; attempt++ {
+		if err = os.Rename(src, dest); err == nil || !os.IsPermission(err) {
+			return err
+		}
+		time.Sleep(delay)
+		delay *= 2
+	}
+	return err
 }

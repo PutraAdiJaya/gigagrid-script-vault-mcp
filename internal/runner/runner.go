@@ -520,7 +520,7 @@ func (r *Runner) execute(
 			exitCode = 1
 		}
 	}
-	return r.finish(runID, cmdHash, startedAt, argsJSON, req, start, status, exitCode, outBuf.String(), errBuf.String(), red), nil
+	return r.finish(runID, cmdHash, startedAt, argsJSON, req, start, status, exitCode, outBuf.String(), errBuf.String(), red, false), nil
 }
 
 // executeWarm runs a powershell request on the warm worker. ok=false means the
@@ -566,7 +566,7 @@ func (r *Runner) executeWarm(
 	case exitCode != 0:
 		status = "failed"
 	}
-	return r.finish(runID, cmdHash, startedAt, argsJSON, req, start, status, exitCode, stdout, stderr, red), true
+	return r.finish(runID, cmdHash, startedAt, argsJSON, req, start, status, exitCode, stdout, stderr, red, true), true
 }
 
 // finish redacts and stores the output of a completed run and builds its Result.
@@ -578,6 +578,7 @@ func (r *Runner) finish(
 	exitCode int,
 	stdoutRaw, stderrRaw string,
 	red *redact.Redactor,
+	warm bool,
 ) *Result {
 	durMS := time.Since(start).Milliseconds()
 	stdoutStr := red.Redact(stdoutRaw)
@@ -604,6 +605,7 @@ func (r *Runner) finish(
 			Truncated:    truncated,
 			OS:           runtime.GOOS,
 			StartedAt:    startedAt,
+			Warm:         warm,
 		})
 	}
 
